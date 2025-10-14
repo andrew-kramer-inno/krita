@@ -416,26 +416,31 @@ private:
 
             if (notDryRun) {
                 const int usedColumns = qMin(buttonCount, maxColumns);
-                int narrowSide = usedColumns * iconWidth;
-                int longSide = neededRowCount * iconHeight;
+                const int narrowSide = usedColumns * iconWidth;
+                const int longSide = neededRowCount * iconHeight;
+
                 if (isVertical) {
+                    // Center the section horizontally when there is leftover width
+                    // that is not enough to accommodate an extra full column.
+                    // This yields equal left/right margins for 1, 2, ... usedColumns.
+                    const int centerOffset = (rect.width() - narrowSide) / 2;
                     int realX;
                     if (parentWidget()->isLeftToRight()) {
-                        realX = x;
+                        realX = centerOffset;
                     } else {
-                        realX = rect.width() - x - narrowSide;
+                        realX = rect.width() - centerOffset - narrowSide;
                     }
-                    section->setGeometry(realX, y,
-                                         narrowSide, longSide);
+                    section->setGeometry(realX, y, narrowSide, longSide);
                 } else {
+                    // Horizontal toolbox: keep existing behavior (top/left aligned)
+                    // but account for RTL the same way as before.
                     int realX;
                     if (parentWidget()->isLeftToRight()) {
                         realX = y;
                     } else {
                         realX = rect.width() - y - longSide;
                     }
-                    section->setGeometry(realX, x,
-                                         longSide, narrowSide);
+                    section->setGeometry(realX, x, longSide, narrowSide);
                 }
             }
 
