@@ -682,6 +682,9 @@ KisMainWindow::KisMainWindow(QUuid uuid)
     d->surfaceColorSpaceManager = KisSRGBSurfaceColorSpaceManager::tryCreateForCurrentPlatform(this);
 #endif /* KRITA_USE_SURFACE_COLOR_MANAGEMENT_API */
 
+    // Ensure the dock separator is invisible but still resizable
+    // from the very first window creation.
+    applyInvisibleDockSeparatorStyle();
 }
 
 KisMainWindow::~KisMainWindow()
@@ -901,6 +904,21 @@ void KisMainWindow::updateTheme()
             }
         }
     }
+
+    // Keep the dock separator invisible after theme changes.
+    applyInvisibleDockSeparatorStyle();
+}
+
+void KisMainWindow::applyInvisibleDockSeparatorStyle()
+{
+    // Make the dock-area resize handle invisible while keeping its hit area.
+    // The width/height control the draggable thickness for vertical/horizontal.
+    const char *css =
+        "QMainWindow::separator { background: transparent; border: 0px; }"
+        "QMainWindow::separator:horizontal { height: 6px; }"
+        "QMainWindow::separator:vertical { width: 6px; }"
+        "QMainWindow::separator:hover { background: transparent; }";
+    this->setStyleSheet(QString::fromLatin1(css));
 }
 
 void KisMainWindow::slotThemeChanged()

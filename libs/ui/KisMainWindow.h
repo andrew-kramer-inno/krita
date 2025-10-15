@@ -503,6 +503,10 @@ private:
     void setMainWindowLayoutForCurrentMainWidget(int widgetIndex, bool widgetIndexChanged);
     void adjustLayoutForWelcomePage();
 
+    // Applies a stylesheet that makes the dock resize handle
+    // (QMainWindow::separator) invisible while keeping it interactive.
+    void applyInvisibleDockSeparatorStyle();
+
 private:
 
     /**
