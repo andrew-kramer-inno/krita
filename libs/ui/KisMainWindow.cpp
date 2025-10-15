@@ -47,6 +47,8 @@
 #include <QTemporaryDir>
 #include <QScrollArea>
 #include <QActionGroup>
+#include <QFile>
+#include <QDir>
 
 #include <kactioncollection.h>
 #include <kactionmenu.h>
@@ -682,9 +684,8 @@ KisMainWindow::KisMainWindow(QUuid uuid)
     d->surfaceColorSpaceManager = KisSRGBSurfaceColorSpaceManager::tryCreateForCurrentPlatform(this);
 #endif /* KRITA_USE_SURFACE_COLOR_MANAGEMENT_API */
 
-    // Ensure the dock separator is invisible but still resizable
-    // from the very first window creation.
-    applyInvisibleDockSeparatorStyle();
+    // Apply optional external per-window stylesheets (e.g., separators).
+    applyExternalStyleSheets();
 }
 
 KisMainWindow::~KisMainWindow()
@@ -905,20 +906,49 @@ void KisMainWindow::updateTheme()
         }
     }
 
-    // Keep the dock separator invisible after theme changes.
-    applyInvisibleDockSeparatorStyle();
+    // Re-apply optional external stylesheets after theme changes.
+    applyExternalStyleSheets();
 }
 
-void KisMainWindow::applyInvisibleDockSeparatorStyle()
+void KisMainWindow::applyExternalStyleSheets()
 {
-    // Make the dock-area resize handle invisible while keeping its hit area.
-    // The width/height control the draggable thickness for vertical/horizontal.
-    const char *css =
-        "QMainWindow::separator { background: transparent; border: 0px; }"
-        "QMainWindow::separator:horizontal { height: 6px; }"
-        "QMainWindow::separator:vertical { width: 6px; }"
-        "QMainWindow::separator:hover { background: transparent; }";
-    this->setStyleSheet(QString::fromLatin1(css));
+    // Start with empty CSS and load from external files to allow customization.
+    QString css;
+
+    // External overrides (optional):
+    // Load packed or user-provided QSS files via KoResourcePaths.
+    // Supported locations:
+    //   data/stylesheets/KisMainWindow.qss
+    //   genericdata/stylesheets/KisMainWindow.qss
+    //   data/stylesheets/KisMainWindow/*.qss
+    //   genericdata/stylesheets/KisMainWindow/*.qss
+    QStringList paths;
+    auto addAssets = [&paths](const char *type, const QString &pattern) {
+        const QStringList assets = KoResourcePaths::findAllAssets(type, pattern);
+        for (const QString &p : assets) {
+            if (!paths.contains(p)) paths.append(p);
+        }
+    };
+    addAssets("data", "stylesheets/KisMainWindow.qss");
+    addAssets("genericdata", "stylesheets/KisMainWindow.qss");
+    addAssets("data", "stylesheets/KisMainWindow/*.qss");
+    addAssets("genericdata", "stylesheets/KisMainWindow/*.qss");
+
+    std::sort(paths.begin(), paths.end());
+    for (const QString &p : paths) {
+        QFile f(p);
+        if (f.open(QIODevice::ReadOnly | QIODevice::Text)) {
+            css += QLatin1String("\n\n/* External: ") + p + QLatin1String(" */\n");
+            css += QString::fromUtf8(f.readAll());
+        }
+    }
+
+    // Apply if present; otherwise clear any previously applied per-window stylesheet.
+    if (css.trimmed().isEmpty()) {
+        this->setStyleSheet(QString());
+    } else {
+        this->setStyleSheet(css);
+    }
 }
 
 void KisMainWindow::slotThemeChanged()

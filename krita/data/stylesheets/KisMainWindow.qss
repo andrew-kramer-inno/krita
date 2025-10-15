@@ -1,0 +1,20 @@
+/*
+  Krita per-window stylesheet overrides
+  Target: KisMainWindow subtree
+
+  Make the dock-area resize handle (between dock areas and the central widget)
+  invisible while preserving the resize hit area and behavior.
+*/
+
+QMainWindow::separator {
+  background: transparent;
+  border: 0px;
+}
+
+QMainWindow::separator:horizontal { height: 6px; }
+QMainWindow::separator:vertical   { width: 6px; }
+
+QMainWindow::separator:hover {
+  background: transparent;
+}
+
