@@ -18,3 +18,22 @@ QMainWindow::separator:hover {
   background: transparent;
 }
 
+/*
+  Toolbox docker drag handle (the tiny square titlebar placed on the
+  KoToolBox dock). Keep it invisible until hovered so it doesn’t add
+  visual noise. The widget is a QLabel with object name
+  "KoToolboxDragHandle".
+*/
+
+QLabel#KoToolboxDragHandle {
+  background: transparent;
+  border: 0px;
+  margin: 0px;
+  padding: 0px;
+}
+
+QLabel#KoToolboxDragHandle:hover {
+  /* Subtle L‑shaped corner similar to a raised panel */
+  border-top: 1px solid palette(light);
+  border-left: 1px solid palette(light);
+}

@@ -50,10 +50,17 @@ KoToolBoxDocker::KoToolBoxDocker(KoToolBox *toolBox)
 
     setWidget(m_container);
 
+    // The tiny titlebar widget acts as the drag handle for the docker.
+    // Previously we used a StyledPanel frame, which was always visible and
+    // drew bright corner lines. Make the handle visually subtle by default
+    // and only reveal its border on hover via QSS.
     QLabel *w = new QLabel(" ", this);
-    w->setFrameShape(QFrame::StyledPanel);
-    w->setFrameShadow(QFrame::Raised);
-    w->setFrameStyle(QFrame::Panel | QFrame::Raised);
+    w->setObjectName("KoToolboxDragHandle");
+    w->setFrameShape(QFrame::NoFrame);
+    w->setFrameShadow(QFrame::Plain);
+    w->setFrameStyle(QFrame::NoFrame);
+    w->setAttribute(Qt::WA_Hover, true);
+    w->setAttribute(Qt::WA_StyledBackground, true);
     QFont font = qApp->font();
     font.setPointSizeF(font.pointSizeF() * 0.9);
     int titleSize = QFontMetrics(font).height();
