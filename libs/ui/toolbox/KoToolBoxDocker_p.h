@@ -13,6 +13,8 @@
 #include <kis_mainwindow_observer.h>
 
 #include <QDockWidget>
+class QBoxLayout;
+class QWidget;
 
 class KoCanvasBase;
 class KoToolBox;
@@ -49,6 +51,9 @@ private:
 private:
     KoToolBox *m_toolBox;
     KoToolBoxScrollArea *m_scrollArea;
+    QWidget *m_container {nullptr};
+    QWidget *m_edgeStripe {nullptr};
+    QBoxLayout *m_containerLayout {nullptr};
     QMenu *m_contextMenu {nullptr};
     Qt::DockWidgetArea m_dockArea {Qt::NoDockWidgetArea};
     Qt::LayoutDirection m_layoutDir;

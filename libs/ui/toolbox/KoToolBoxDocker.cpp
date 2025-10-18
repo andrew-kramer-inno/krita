@@ -17,6 +17,9 @@
 #include <QAction>
 #include <QMenu>
 #include <QActionGroup>
+#include <QBoxLayout>
+#include <QStyle>
+#include <QWidget>
 
 #include <klocalizedstring.h>
 #include <kconfiggroup.h>
@@ -27,7 +30,25 @@ KoToolBoxDocker::KoToolBoxDocker(KoToolBox *toolBox)
     , m_toolBox(toolBox)
     , m_scrollArea(new KoToolBoxScrollArea(toolBox, this))
 {
-    setWidget(m_scrollArea);
+    // Wrap the scroll area in a zero‑margin container with a 1‑px edge stripe
+    m_container = new QWidget(this);
+    m_containerLayout = new QBoxLayout(QBoxLayout::LeftToRight, m_container);
+    m_containerLayout->setContentsMargins(0, 0, 0, 0);
+    m_containerLayout->setSpacing(0);
+
+    m_edgeStripe = new QWidget(m_container);
+    m_edgeStripe->setObjectName("KoToolboxEdgeStripe");
+    m_edgeStripe->setAutoFillBackground(true);
+    // Match dock background color; allow QSS to override if desired
+    QPalette pal = m_edgeStripe->palette();
+    pal.setColor(QPalette::Window, palette().color(QPalette::Window));
+    m_edgeStripe->setPalette(pal);
+
+    // Default layout order will be adjusted in updateToolBoxOrientation()
+    m_containerLayout->addWidget(m_edgeStripe);
+    m_containerLayout->addWidget(m_scrollArea, /*stretch*/ 1);
+
+    setWidget(m_container);
 
     QLabel *w = new QLabel(" ", this);
     w->setFrameShape(QFrame::StyledPanel);
@@ -89,11 +110,47 @@ void KoToolBoxDocker::updateToolBoxOrientation(Qt::DockWidgetArea area)
 {
     m_dockArea = area;
     updateLayoutDir();
-    if (area == Qt::TopDockWidgetArea || area == Qt::BottomDockWidgetArea) {
-        setToolBoxOrientation(Qt::Horizontal);
+    const bool horizontal = (area == Qt::TopDockWidgetArea || area == Qt::BottomDockWidgetArea);
+    setToolBoxOrientation(horizontal ? Qt::Horizontal : Qt::Vertical);
+
+    // Rebuild container layout ordering to keep a 1‑px stripe at the window edge
+    // Left: [stripe | scroll]   Right: [scroll | stripe]
+    // Top:  stripe above scroll Bottom: scroll above stripe
+    if (!m_containerLayout || !m_edgeStripe) return;
+
+    // Remove then re-add in the desired order
+    m_containerLayout->removeWidget(m_edgeStripe);
+    m_containerLayout->removeWidget(m_scrollArea);
+
+    if (horizontal) {
+        m_containerLayout->setDirection(QBoxLayout::TopToBottom);
+        if (area == Qt::TopDockWidgetArea) {
+            m_containerLayout->addWidget(m_edgeStripe);
+            m_containerLayout->addWidget(m_scrollArea, 1);
+        } else { // Bottom
+            m_containerLayout->addWidget(m_scrollArea, 1);
+            m_containerLayout->addWidget(m_edgeStripe);
+        }
+        m_edgeStripe->setFixedHeight(1);
+        m_edgeStripe->setMinimumWidth(0);
+        m_edgeStripe->setMaximumWidth(QWIDGETSIZE_MAX);
+        m_edgeStripe->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     } else {
-        setToolBoxOrientation(Qt::Vertical);
+        m_containerLayout->setDirection(QBoxLayout::LeftToRight);
+        if (area == Qt::LeftDockWidgetArea) {
+            m_containerLayout->addWidget(m_edgeStripe);
+            m_containerLayout->addWidget(m_scrollArea, 1);
+        } else { // Right or undocked default
+            m_containerLayout->addWidget(m_scrollArea, 1);
+            m_containerLayout->addWidget(m_edgeStripe);
+        }
+        m_edgeStripe->setFixedWidth(1);
+        m_edgeStripe->setMinimumHeight(0);
+        m_edgeStripe->setMaximumHeight(QWIDGETSIZE_MAX);
+        m_edgeStripe->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Expanding);
     }
+
+    m_edgeStripe->setVisible(!isFloating());
 }
 
 void KoToolBoxDocker::updateLayoutDir()
@@ -133,6 +190,13 @@ void KoToolBoxDocker::setToolBoxOrientation(Qt::Orientation orientation)
 void KoToolBoxDocker::updateFloating(bool v)
 {
     m_toolBox->setFloating(v);
+    if (m_edgeStripe) {
+        m_edgeStripe->setVisible(!v);
+    }
+    // When re-docked, ensure layout ordering/stripe geometry reflects the area
+    if (!v) {
+        updateToolBoxOrientation(m_dockArea);
+    }
 }
 
 void KoToolBoxDocker::contextMenuEvent(QContextMenuEvent *event)

@@ -11,8 +11,8 @@ QMainWindow::separator {
   border: 0px;
 }
 
-QMainWindow::separator:horizontal { height: 6px; }
-QMainWindow::separator:vertical   { width: 6px; }
+QMainWindow::separator:horizontal { height: 1px; }
+QMainWindow::separator:vertical   { width: 1px; }
 
 QMainWindow::separator:hover {
   background: transparent;
