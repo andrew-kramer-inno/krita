@@ -35,15 +35,19 @@ void applyTransparentTitlebar(QWidget *windowWidget, const QColor &backgroundCol
 
         // Set background color to match the app’s top area.
         if (backgroundColor.isValid()) {
-            NSColor *bg = [NSColor colorWithCalibratedRed:backgroundColor.redF()
-                                                   green:backgroundColor.greenF()
-                                                    blue:backgroundColor.blueF()
-                                                   alpha:1.0];
+            // Use sRGB explicitly to avoid automatic color-space tweaks.
+            NSColor *bg = [NSColor colorWithSRGBRed:backgroundColor.redF()
+                                             green:backgroundColor.greenF()
+                                              blue:backgroundColor.blueF()
+                                             alpha:1.0];
             [nsw setBackgroundColor:bg];
 
-            // Pick a light/dark title text appearance based on value.
-            const CGFloat v = std::max(backgroundColor.redF(), std::max(backgroundColor.greenF(), backgroundColor.blueF()));
-            NSAppearanceName name = (v > 0.5) ? NSAppearanceNameVibrantLight : NSAppearanceNameVibrantDark;
+            // Pick Aqua vs DarkAqua based on relative luminance to avoid vibrancy shifts.
+            const CGFloat r = backgroundColor.redF();
+            const CGFloat g = backgroundColor.greenF();
+            const CGFloat b = backgroundColor.blueF();
+            const CGFloat luminance = 0.2126*r + 0.7152*g + 0.0722*b;
+            NSAppearanceName name = (luminance > 0.5) ? NSAppearanceNameAqua : NSAppearanceNameDarkAqua;
             [nsw setAppearance:[NSAppearance appearanceNamed:name]];
         }
     }

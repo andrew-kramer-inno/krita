@@ -49,6 +49,8 @@
 #include <QActionGroup>
 #include <QFile>
 #include <QDir>
+#include <QPainter>
+#include <QTimer>
 
 #include <kactioncollection.h>
 #include <kactionmenu.h>
@@ -694,7 +696,55 @@ KisMainWindow::KisMainWindow(QUuid uuid)
 #ifdef Q_OS_MAC
     // Ensure a native window exists before applying NSWindow tweaks.
     this->winId();
-    KisMacosWindowUtils::applyTransparentTitlebar(this, palette().color(QPalette::Window));
+    auto topbarColorFromWidgets = [this]() -> QColor {
+        auto sampleBackground = [](QWidget *w) -> QColor {
+            if (!w) return QColor();
+            const int sw = qMin(256, qMax(32, w->width()));
+            const int sh = qMin(32, qMax(8, w->height()));
+            QImage img(QSize(sw, sh), QImage::Format_ARGB32_Premultiplied);
+            img.fill(Qt::transparent);
+            QPainter p(&img);
+            w->render(&p, QPoint(0,0), QRegion(0,0, sw, sh), QWidget::DrawWindowBackground);
+            p.end();
+            // Average color ignoring fully transparent pixels.
+            quint64 r=0,g=0,b=0,a=0,count=0;
+            for (int y=0; y<sh; ++y) {
+                const QRgb *line = reinterpret_cast<const QRgb*>(img.constScanLine(y));
+                for (int x=0; x<sw; ++x) {
+                    const QRgb px = line[x];
+                    const int alpha = qAlpha(px);
+                    if (alpha == 0) continue;
+                    r += qRed(px) * alpha;
+                    g += qGreen(px) * alpha;
+                    b += qBlue(px) * alpha;
+                    a += alpha;
+                    ++count;
+                }
+            }
+            if (count == 0 || a == 0) return QColor();
+            return QColor(int(r / a), int(g / a), int(b / a));
+        };
+        // Prefer the first toolbar in the top area.
+        QList<KisToolBar*> tbs = toolBars();
+        for (KisToolBar *tb : tbs) {
+            if (toolBarArea(tb) == Qt::TopToolBarArea) {
+                QColor c = sampleBackground(tb);
+                if (!c.isValid()) c = tb->palette().color(tb->backgroundRole());
+                if (!c.isValid() || c.alpha() == 0) c = tb->palette().color(QPalette::Window);
+                if (c.isValid()) return c;
+            }
+        }
+        // Fallback to menubar if visible.
+        if (menuBar() && menuBar()->isVisible()) {
+            QColor c = sampleBackground(menuBar());
+            if (!c.isValid()) c = menuBar()->palette().color(menuBar()->backgroundRole());
+            if (!c.isValid() || c.alpha() == 0) c = menuBar()->palette().color(QPalette::Window);
+            if (c.isValid()) return c;
+        }
+        // Final fallback to window palette.
+        return palette().color(QPalette::Window);
+    };
+    KisMacosWindowUtils::applyTransparentTitlebar(this, topbarColorFromWidgets());
 #endif
 }
 
@@ -921,7 +971,51 @@ void KisMainWindow::updateTheme()
 
 #ifdef Q_OS_MAC
     // Keep macOS title-bar blending in sync with theme changes.
-    KisMacosWindowUtils::applyTransparentTitlebar(this, palette().color(QPalette::Window));
+    auto topbarColorFromWidgets = [this]() -> QColor {
+        auto sampleBackground = [](QWidget *w) -> QColor {
+            if (!w) return QColor();
+            const int sw = qMin(256, qMax(32, w->width()));
+            const int sh = qMin(32, qMax(8, w->height()));
+            QImage img(QSize(sw, sh), QImage::Format_ARGB32_Premultiplied);
+            img.fill(Qt::transparent);
+            QPainter p(&img);
+            w->render(&p, QPoint(0,0), QRegion(0,0, sw, sh), QWidget::DrawWindowBackground);
+            p.end();
+            quint64 r=0,g=0,b=0,a=0,count=0;
+            for (int y=0; y<sh; ++y) {
+                const QRgb *line = reinterpret_cast<const QRgb*>(img.constScanLine(y));
+                for (int x=0; x<sw; ++x) {
+                    const QRgb px = line[x];
+                    const int alpha = qAlpha(px);
+                    if (alpha == 0) continue;
+                    r += qRed(px) * alpha;
+                    g += qGreen(px) * alpha;
+                    b += qBlue(px) * alpha;
+                    a += alpha;
+                    ++count;
+                }
+            }
+            if (count == 0 || a == 0) return QColor();
+            return QColor(int(r / a), int(g / a), int(b / a));
+        };
+        QList<KisToolBar*> tbs = toolBars();
+        for (KisToolBar *tb : tbs) {
+            if (toolBarArea(tb) == Qt::TopToolBarArea) {
+                QColor c = sampleBackground(tb);
+                if (!c.isValid()) c = tb->palette().color(tb->backgroundRole());
+                if (!c.isValid() || c.alpha() == 0) c = tb->palette().color(QPalette::Window);
+                if (c.isValid()) return c;
+            }
+        }
+        if (menuBar() && menuBar()->isVisible()) {
+            QColor c = sampleBackground(menuBar());
+            if (!c.isValid()) c = menuBar()->palette().color(menuBar()->backgroundRole());
+            if (!c.isValid() || c.alpha() == 0) c = menuBar()->palette().color(QPalette::Window);
+            if (c.isValid()) return c;
+        }
+        return palette().color(QPalette::Window);
+    };
+    KisMacosWindowUtils::applyTransparentTitlebar(this, topbarColorFromWidgets());
 #endif
 }
 
@@ -1673,6 +1767,56 @@ void KisMainWindow::showEvent(QShowEvent *event)
     if (!event->spontaneous()) {
         setMainWindowLayoutForCurrentMainWidget(d->widgetStack->currentIndex(), false);
     }
+#ifdef Q_OS_MAC
+    // Defer titlebar color sync until after the window is shown and widgets are laid out/painted.
+    QTimer::singleShot(0, this, [this]() {
+        auto topbarColorFromWidgets = [this]() -> QColor {
+            auto sampleBackground = [](QWidget *w) -> QColor {
+                if (!w) return QColor();
+                const int sw = qMin(256, qMax(32, w->width()));
+                const int sh = qMin(32, qMax(8, w->height()));
+                QImage img(QSize(sw, sh), QImage::Format_ARGB32_Premultiplied);
+                img.fill(Qt::transparent);
+                QPainter p(&img);
+                w->render(&p, QPoint(0,0), QRegion(0,0, sw, sh), QWidget::DrawWindowBackground);
+                p.end();
+                quint64 r=0,g=0,b=0,a=0,count=0;
+                for (int y=0; y<sh; ++y) {
+                    const QRgb *line = reinterpret_cast<const QRgb*>(img.constScanLine(y));
+                    for (int x=0; x<sw; ++x) {
+                        const QRgb px = line[x];
+                        const int alpha = qAlpha(px);
+                        if (alpha == 0) continue;
+                        r += qRed(px) * alpha;
+                        g += qGreen(px) * alpha;
+                        b += qBlue(px) * alpha;
+                        a += alpha;
+                        ++count;
+                    }
+                }
+                if (count == 0 || a == 0) return QColor();
+                return QColor(int(r / a), int(g / a), int(b / a));
+            };
+            QList<KisToolBar*> tbs = toolBars();
+            for (KisToolBar *tb : tbs) {
+                if (toolBarArea(tb) == Qt::TopToolBarArea) {
+                    QColor c = sampleBackground(tb);
+                    if (!c.isValid()) c = tb->palette().color(tb->backgroundRole());
+                    if (!c.isValid() || c.alpha() == 0) c = tb->palette().color(QPalette::Window);
+                    if (c.isValid()) return c;
+                }
+            }
+            if (menuBar() && menuBar()->isVisible()) {
+                QColor c = sampleBackground(menuBar());
+                if (!c.isValid()) c = menuBar()->palette().color(menuBar()->backgroundRole());
+                if (!c.isValid() || c.alpha() == 0) c = menuBar()->palette().color(QPalette::Window);
+                if (c.isValid()) return c;
+            }
+            return palette().color(QPalette::Window);
+        };
+        KisMacosWindowUtils::applyTransparentTitlebar(this, topbarColorFromWidgets());
+    });
+#endif
     return KXmlGuiWindow::showEvent(event);
 }
 
