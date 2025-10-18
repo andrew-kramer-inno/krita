@@ -444,9 +444,9 @@ KisMainWindow::KisMainWindow(QUuid uuid)
     QAction * action;
 
 #if (QT_VERSION < QT_VERSION_CHECK(6, 0, 0))
-    QStringList allowableStyles = QStringList() << "macintosh" << "breeze" << "fusion";
+    QStringList allowableStyles = QStringList() << "macintosh" << "breeze" << "fusion" << "fusiontweak";
 #else
-    QStringList allowableStyles = QStringList() << "macos" << "breeze" << "fusion";
+    QStringList allowableStyles = QStringList() << "macos" << "breeze" << "fusion" << "fusiontweak";
 #endif
 
     Q_FOREACH (QString styleName, QStyleFactory::keys()) {
