@@ -66,17 +66,8 @@ int FusionTweakStyle::pixelMetric(PixelMetric metric, const QStyleOption *opt,
 void FusionTweakStyle::drawComplexControl(ComplexControl cc, const QStyleOptionComplex *opt,
                                           QPainter *p, const QWidget *w) const
 {
-    if (cc == CC_ScrollBar && isScrollbarInScrollArea(w)) {
-        // For overlay scrollbars, hide painting when idle (not hovered and not "flashed").
-        // Qt sets State_On for transient scrollbars when they are flashed during scroll.
-        const bool isTransient = styleHint(QStyle::SH_ScrollBar_Transient, opt, w);
-        if (isTransient) {
-            const bool flashed = (opt->state & QStyle::State_On);
-            const bool hovered = (opt->state & QStyle::State_MouseOver);
-            if (!flashed && !hovered) {
-                return; // invisible at rest
-            }
-        }
-    }
+    // Do not suppress Fusion's painting; its own animation keeps the overlay
+    // knob visible while scrolling and fades it out afterward. We only change
+    // behavior via style hints and overlap metrics.
     QProxyStyle::drawComplexControl(cc, opt, p, w);
 }
