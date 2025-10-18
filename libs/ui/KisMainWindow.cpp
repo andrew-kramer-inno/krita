@@ -1770,6 +1770,7 @@ void KisMainWindow::showEvent(QShowEvent *event)
 #ifdef Q_OS_MAC
     // Defer titlebar color sync until after the window is shown and widgets are laid out/painted.
     QTimer::singleShot(0, this, [this]() {
+        KisMacosWindowUtils::installTitlebarTransparencyGuard();
         auto topbarColorFromWidgets = [this]() -> QColor {
             auto sampleBackground = [](QWidget *w) -> QColor {
                 if (!w) return QColor();
@@ -2777,6 +2778,12 @@ void KisMainWindow::subWindowActivated()
     }
 
     d->actionManager()->updateGUI();
+
+#ifdef Q_OS_MAC
+    // Structural re-assert only: keep transparency on so the last
+    // manually-applied native titlebar color remains visible.
+    KisMacosWindowUtils::ensureTitlebarTransparency(this);
+#endif
 }
 
 void KisMainWindow::windowFocused()

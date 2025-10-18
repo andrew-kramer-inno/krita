@@ -14,5 +14,21 @@ namespace KisMacosWindowUtils {
 // choose a light/dark appearance for legible traffic-light/title text.
 void applyTransparentTitlebar(QWidget *windowWidget, const QColor &backgroundColor);
 
-} // namespace KisMacosWindowUtils
+// Enable native full-size content: extend content under the titlebar.
+void enableFullSizeTransparentTitlebar(QWidget *windowWidget, bool movableByBackground = true);
 
+// Height of the area overlapped by the titlebar when full-size content is enabled.
+int titlebarOverlayHeight(QWidget *windowWidget);
+
+// Debug helpers (active when KRITA_MAC_TITLEBAR_DEBUG=1).
+void debugDumpWindowState(QWidget *windowWidget, const char *tag);
+void debugInstallWindowHooks();
+
+// Force titlebar transparency by intercepting attempts to disable it.
+// Safe to call multiple times; no effect outside macOS.
+void installTitlebarTransparencyGuard();
+
+// Structural only: keep the titlebar transparent without changing color.
+void ensureTitlebarTransparency(QWidget *windowWidget);
+
+} // namespace KisMacosWindowUtils
