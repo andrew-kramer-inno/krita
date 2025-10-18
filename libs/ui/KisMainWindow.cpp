@@ -168,6 +168,10 @@
 
 #include <mutex>
 
+#ifdef Q_OS_MAC
+#include "libs/macosutils/KisMacosWindowUtils.h"
+#endif
+
 class ToolDockerFactory : public KoDockFactoryBase
 {
 public:
@@ -686,6 +690,12 @@ KisMainWindow::KisMainWindow(QUuid uuid)
 
     // Apply optional external per-window stylesheets (e.g., separators).
     applyExternalStyleSheets();
+
+#ifdef Q_OS_MAC
+    // Ensure a native window exists before applying NSWindow tweaks.
+    this->winId();
+    KisMacosWindowUtils::applyTransparentTitlebar(this, palette().color(QPalette::Window));
+#endif
 }
 
 KisMainWindow::~KisMainWindow()
@@ -908,6 +918,11 @@ void KisMainWindow::updateTheme()
 
     // Re-apply optional external stylesheets after theme changes.
     applyExternalStyleSheets();
+
+#ifdef Q_OS_MAC
+    // Keep macOS title-bar blending in sync with theme changes.
+    KisMacosWindowUtils::applyTransparentTitlebar(this, palette().color(QPalette::Window));
+#endif
 }
 
 void KisMainWindow::applyExternalStyleSheets()
