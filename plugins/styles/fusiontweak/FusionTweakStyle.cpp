@@ -249,6 +249,51 @@ void FusionTweakStyle::drawPrimitive(PrimitiveElement pe, const QStyleOption *op
                                      QPainter *p, const QWidget *w) const
 {
     switch (pe) {
+    case PE_PanelButtonCommand: {
+        // Make QComboBox buttons flat (no gradient), while leaving other
+        // button-like controls to the base Fusion style.
+        if (w && w->inherits("QComboBox")) {
+            const bool isDown   = opt->state & (State_Sunken | State_On);
+            const bool hovered  = opt->state & State_MouseOver;
+            const bool enabled  = opt->state & State_Enabled;
+
+            QRect r = opt->rect.adjusted(0, 1, -1, 0);
+            const qreal radius = 2.0;
+
+            // Base fill color: use Button role for closed combo background.
+            QColor fill = opt->palette.button().color();
+            if (hovered && enabled) {
+                // Very subtle hover lift without introducing a gradient.
+                fill = fill.lighter(108);
+            }
+            if (isDown) {
+                // Pressed state slightly darker, still flat.
+                fill = fill.darker(112);
+            }
+
+            // Outline similar to Fusion's outline() but approximated from palette.
+            QColor outline = opt->palette.window().color().darker(160);
+            if (!enabled)
+                outline = outline.lighter(115);
+
+            p->save();
+            p->setRenderHint(QPainter::Antialiasing, true);
+            // Align to device pixels like Fusion does to keep crisp borders.
+            p->translate(0.5, -0.5);
+
+            p->setPen(Qt::NoPen);
+            p->setBrush(fill);
+            p->drawRoundedRect(r, radius, radius);
+
+            // Single-pixel outline; skip Fusion's inner contrast line for a flat look.
+            p->setBrush(Qt::NoBrush);
+            p->setPen(outline);
+            p->drawRoundedRect(r, radius, radius);
+            p->restore();
+            return;
+        }
+        break; // Not a combobox: fall through to base behavior below.
+    }
     // case PE_IndicatorTabClose: {
     //     // Grey, VS Code-like close button with proper contrast levels.
     //     const QRect r = opt->rect;
