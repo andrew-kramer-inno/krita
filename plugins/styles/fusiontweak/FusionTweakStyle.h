@@ -17,6 +17,9 @@ public:
     void drawControl(ControlElement element, const QStyleOption *opt,
                      QPainter *p, const QWidget *w = nullptr) const override;
 
+    void drawPrimitive(PrimitiveElement pe, const QStyleOption *opt,
+                       QPainter *p, const QWidget *w = nullptr) const override;
+
     int styleHint(StyleHint hint, const QStyleOption *opt = nullptr,
                   const QWidget *w = nullptr, QStyleHintReturn *ret = nullptr) const override;
 

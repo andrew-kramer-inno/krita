@@ -51,7 +51,7 @@ void FusionTweakStyle::drawControl(ControlElement element, const QStyleOption *o
         const bool hovered  = tab->state & State_MouseOver;
         const bool enabled  = tab->state & State_Enabled;
 
-        QRect r = tab->rect;
+        QRect r = tab->rect; // Qt gives the logical tab rect
         p->save();
         p->setRenderHint(QPainter::Antialiasing, false);
 
@@ -63,14 +63,27 @@ void FusionTweakStyle::drawControl(ControlElement element, const QStyleOption *o
         const QColor hoverTint    = ft_blend(base, accent, 0.10);
         const QColor selectedTint = ft_blend(base, accent, 0.18);
 
-        // Background tint
+        // Background tint (include the accent row so the hover/selected region
+        // encompasses the accent line; clamp at the separator column)
         if (selected || hovered) {
             QColor bg = selected ? selectedTint : hoverTint;
             if (!enabled) bg.setAlphaF(bg.alphaF()*0.6);
-            p->fillRect(r.adjusted(0, 1, -1, -1), bg);
+            p->fillRect(r.adjusted(0, 0, -1, -1), bg);
         }
 
         // Accent line for selected
+        // Draw the separator first so the accent can overpaint its top segment.
+        
+        // Separator between tabs for inactive look
+        // 1px neutral separator (use window color) at the right edge
+        const QColor sep = base; // visually neutral/no color
+        p->setPen(sep);
+        if (!(tab->position == QStyleOptionTab::End || tab->position == QStyleOptionTab::OnlyOneTab)) {
+            const int xRight = r.right();
+            p->fillRect(QRect(xRight, r.top(), 1, r.height()), sep);
+        }
+
+        // Accent on top (after separator) so it visually dominates at the edge
         if (selected) {
             const int t = 2; // thickness
             QRect lineRect = r;
@@ -78,10 +91,12 @@ void FusionTweakStyle::drawControl(ControlElement element, const QStyleOption *o
             case QTabBar::RoundedNorth:
             case QTabBar::TriangularNorth:
                 lineRect.setHeight(t);
+                lineRect.setRight(r.right() - 1); // stop before 1px separator
                 break;
             case QTabBar::RoundedSouth:
             case QTabBar::TriangularSouth:
                 lineRect.setTop(lineRect.bottom() - (t - 1));
+                lineRect.setRight(r.right() - 1);
                 break;
             case QTabBar::RoundedWest:
             case QTabBar::TriangularWest:
@@ -93,16 +108,11 @@ void FusionTweakStyle::drawControl(ControlElement element, const QStyleOption *o
                 break;
             default:
                 lineRect.setHeight(t);
+                lineRect.setRight(r.right() - 1);
                 break;
             }
             p->fillRect(lineRect, accent);
         }
-
-        // Separator between tabs for inactive look
-        const QColor sep = ft_blend(base.darker(180), text, 0.15);
-        p->setPen(sep);
-        if (!(tab->position == QStyleOptionTab::End || tab->position == QStyleOptionTab::OnlyOneTab))
-            p->drawLine(r.topRight() + QPoint(-1, 1), r.bottomRight() + QPoint(-1, -1));
 
         // Let the base style draw the label (text, icon, close)
         QProxyStyle::drawControl(CE_TabBarTabLabel, opt, p, w);
@@ -123,6 +133,17 @@ void FusionTweakStyle::drawControl(ControlElement element, const QStyleOption *o
         }
         QProxyStyle::drawControl(element, &t, p, w);
         return;
+    }
+
+    if (element == CE_ToolBar) {
+        // Remove Fusion's top/bottom/side shadow lines; keep a flat background.
+        if (const QStyleOptionToolBar *tb = qstyleoption_cast<const QStyleOptionToolBar *>(opt)) {
+            Q_UNUSED(tb);
+            p->save();
+            p->fillRect(opt->rect, opt->palette.window());
+            p->restore();
+            return;
+        }
     }
 
     QProxyStyle::drawControl(element, opt, p, w);
@@ -172,4 +193,20 @@ void FusionTweakStyle::drawComplexControl(ComplexControl cc, const QStyleOptionC
     // knob visible while scrolling and fades it out afterward. We only change
     // behavior via style hints and overlap metrics.
     QProxyStyle::drawComplexControl(cc, opt, p, w);
+}
+
+void FusionTweakStyle::drawPrimitive(PrimitiveElement pe, const QStyleOption *opt,
+                                     QPainter *p, const QWidget *w) const
+{
+    switch (pe) {
+    case PE_FrameTabBarBase:
+        // Remove Fusion's base line under/over tab bars
+        return;
+    case PE_IndicatorToolBarSeparator:
+        // Hide toolbar separators (vertical etched lines between toolbar sections).
+        return;
+    default:
+        break;
+    }
+    QProxyStyle::drawPrimitive(pe, opt, p, w);
 }
