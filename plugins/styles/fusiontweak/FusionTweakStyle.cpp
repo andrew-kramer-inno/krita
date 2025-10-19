@@ -126,8 +126,7 @@ void FusionTweakStyle::drawControl(ControlElement element, const QStyleOption *o
             QProxyStyle::drawControl(element, opt, p, w);
             return;
         }
-        // Draw label with a stable layout (no vertical bump when selected).
-        // Handle common horizontal shapes; fall back to base for vertical.
+        // Horizontal only; keep base for vertical
         const bool vertical = (tab->shape == QTabBar::RoundedEast || tab->shape == QTabBar::TriangularEast ||
                                tab->shape == QTabBar::RoundedWest || tab->shape == QTabBar::TriangularWest);
         if (vertical) {
@@ -135,30 +134,36 @@ void FusionTweakStyle::drawControl(ControlElement element, const QStyleOption *o
             return;
         }
 
-        QRect r = tab->rect.adjusted(8, 0, -8, 0); // symmetric left/right padding
+        // Compute a stable content rect that doesn't change with selection.
+        // Leave symmetric side padding and reserve space for left/right buttons.
+        const int sidePad = 8;
+        QRect content = tab->rect.adjusted(sidePad + tab->leftButtonSize.width(), 0,
+                                           -sidePad - tab->rightButtonSize.width(), 0);
+
         p->save();
-        // Text color tweak for selected
-        QColor fg = opt->palette.windowText().color();
-        if (tab->state & State_Selected) fg = fg.lighter(110);
-        // Icon
-        int iconW = 0, iconH = 0;
+        // Draw icon on the left, vertically centered; this keeps a consistent baseline.
+        int iconReserve = 0;
         if (!tab->icon.isNull()) {
-            // Avoid private helpers; derive layout size using the pixmap's DPR
             const QPixmap pm = tab->icon.pixmap(tab->iconSize,
                                                (tab->state & State_Enabled) ? QIcon::Normal : QIcon::Disabled,
                                                (tab->state & State_Selected) ? QIcon::On : QIcon::Off);
             const qreal dpr = pm.devicePixelRatioF();
-            iconW = qRound(pm.width() / dpr);
-            iconH = qRound(pm.height() / dpr);
-            const int ix = r.left();
-            const int iy = r.center().y() - iconH/2;
+            const int iw = qRound(pm.width() / dpr);
+            const int ih = qRound(pm.height() / dpr);
+            const int ix = content.left();
+            const int iy = content.center().y() - ih/2;
             p->drawPixmap(ix, iy, pm);
-            r.setLeft(ix + iconW + 6); // spacing after icon
+            iconReserve = iw + 6; // spacing after icon
         }
-        // Text (left-aligned within remaining rect, vertically centered)
-        int align = Qt::AlignLeft | Qt::AlignVCenter | Qt::TextShowMnemonic;
+
+        // Centered text in the remaining rect (content minus icon width on the left).
+        QRect textRect = content.adjusted(iconReserve, 0, 0, 0);
+        QColor fg = opt->palette.windowText().color();
+        if (tab->state & State_Selected) fg = fg.lighter(110);
+        const QString elided = p->fontMetrics().elidedText(tab->text, Qt::ElideRight, textRect.width());
+        int align = Qt::AlignCenter | Qt::TextShowMnemonic;
         if (!proxy()->styleHint(SH_UnderlineShortcut, opt, w)) align |= Qt::TextHideMnemonic;
-        proxy()->drawItemText(p, r, align, tab->palette, tab->state & State_Enabled, tab->text,
+        proxy()->drawItemText(p, textRect, align, tab->palette, tab->state & State_Enabled, elided,
                               w ? w->foregroundRole() : QPalette::WindowText);
         p->restore();
         return;
