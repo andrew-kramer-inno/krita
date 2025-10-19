@@ -29,6 +29,11 @@ public:
     QSize sizeHint() const override; ///< reimplemented from QWidget
     QSize minimumSizeHint() const override; ///< reimplemented from QWidget
 
+    // Optional override for icon pixel size used when painting this button.
+    // If set to > 0, this size is used instead of the style's PM_SmallIconSize.
+    void setIconPixelSize(int pixels);
+    int iconPixelSize() const;
+
 protected:
 #if (QT_VERSION < QT_VERSION_CHECK(6, 0, 0))
     void enterEvent(QEvent *e) override;

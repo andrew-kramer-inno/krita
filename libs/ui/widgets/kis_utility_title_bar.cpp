@@ -73,6 +73,7 @@ KisUtilityTitleBar::KisUtilityTitleBar(QLabel *title, QWidget *parent)
             QIcon floatIcon = kisIcon("docker_float");
             d->floatButton = new QPushButton(floatIcon, "", this);
             d->floatButton->setFlat(true);
+            d->floatButton->setIconSize(QSize(14,14));
             connect(d->floatButton, &QPushButton::clicked, dockWidget, [dockWidget](){
                 dockWidget->setFloating(!dockWidget->isFloating());
             } );

@@ -19,9 +19,10 @@
 class Q_DECL_HIDDEN KoDockWidgetTitleBarButton::Private
 {
 public:
-    Private() : styleSize(0, 0), iconSize(0) {}
+    Private() : styleSize(0, 0), iconSize(0), iconPixelSizeOverride(0) {}
     QSize styleSize;
     int iconSize;
+    int iconPixelSizeOverride; // 0 means use style metric
 };
 
 KoDockWidgetTitleBarButton::KoDockWidgetTitleBarButton(QWidget *parent)
@@ -44,7 +45,9 @@ QSize KoDockWidgetTitleBarButton::sizeHint() const
         return QSize(18, 18);
     }
 
-    int iconSize = style()->pixelMetric(QStyle::PM_SmallIconSize, 0, this);
+    int iconSize = d->iconPixelSizeOverride > 0
+        ? d->iconPixelSizeOverride
+        : style()->pixelMetric(QStyle::PM_SmallIconSize, 0, this);
     if (iconSize != d->iconSize) {
         const_cast<KoDockWidgetTitleBarButton*>(this)->d->iconSize = iconSize;
         const QPixmap pm = icon().pixmap(iconSize);
@@ -96,7 +99,23 @@ void KoDockWidgetTitleBarButton::paintEvent(QPaintEvent *)
     opt.icon = icon();
     opt.features = QStyleOptionToolButton::None;
     opt.arrowType = Qt::NoArrow;
-    int size = style()->pixelMetric(QStyle::PM_SmallIconSize, 0, this);
+    int size = d->iconPixelSizeOverride > 0
+        ? d->iconPixelSizeOverride
+        : style()->pixelMetric(QStyle::PM_SmallIconSize, 0, this);
     opt.iconSize = QSize(size, size);
     style()->drawComplexControl(QStyle::CC_ToolButton, &opt, &p, this);
+}
+
+void KoDockWidgetTitleBarButton::setIconPixelSize(int pixels)
+{
+    if (d->iconPixelSizeOverride == pixels) return;
+    d->iconPixelSizeOverride = pixels;
+    d->iconSize = 0; // force recompute of cached size
+    updateGeometry();
+    update();
+}
+
+int KoDockWidgetTitleBarButton::iconPixelSize() const
+{
+    return d->iconPixelSizeOverride;
 }

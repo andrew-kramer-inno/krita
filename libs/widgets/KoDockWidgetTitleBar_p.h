@@ -34,9 +34,9 @@ public:
 
     KoDockWidgetTitleBar* thePublic {nullptr};
     QIcon lockIcon, floatIcon, removeIcon; 
-    QAbstractButton* closeButton {nullptr};
-    QAbstractButton* floatButton {nullptr};
-    QAbstractButton* lockButton {nullptr};
+    KoDockWidgetTitleBarButton* closeButton {nullptr};
+    KoDockWidgetTitleBarButton* floatButton {nullptr};
+    KoDockWidgetTitleBarButton* lockButton {nullptr};
     KSqueezedTextLabel* titleLabel {nullptr};
     bool locked {false};
     QDockWidget::DockWidgetFeatures features;
