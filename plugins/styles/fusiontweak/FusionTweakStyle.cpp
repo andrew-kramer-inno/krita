@@ -208,6 +208,11 @@ int FusionTweakStyle::pixelMetric(PixelMetric metric, const QStyleOption *opt,
                                   const QWidget *w) const
 {
     switch (metric) {
+    case QStyle::PM_TabBarTabShiftHorizontal:
+    case QStyle::PM_TabBarTabShiftVertical:
+        // Prevent any selected-state positional shift (no "hump"), including
+        // for the close button subcontrol which uses these shifts indirectly.
+        return 0;
     case QStyle::PM_ScrollView_ScrollBarOverlap:
         if (isScrollbarInScrollArea(w)) {
             // Make bars overlap content (true overlay) when transient is used.
