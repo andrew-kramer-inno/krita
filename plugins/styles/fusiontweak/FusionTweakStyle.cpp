@@ -114,8 +114,8 @@ void FusionTweakStyle::drawControl(ControlElement element, const QStyleOption *o
             p->fillRect(lineRect, accent);
         }
 
-        // Let the base style draw the label (text, icon, close)
-        QProxyStyle::drawControl(CE_TabBarTabLabel, opt, p, w);
+        // Only draw the shape here. The label will be drawn exactly once via
+        // CE_TabBarTabLabel (called by the base style after the shape).
         p->restore();
         return;
     }
@@ -126,12 +126,41 @@ void FusionTweakStyle::drawControl(ControlElement element, const QStyleOption *o
             QProxyStyle::drawControl(element, opt, p, w);
             return;
         }
-        QStyleOptionTab t = *tab;
-        if (tab->state & State_Selected) {
-            t.palette.setColor(w ? w->foregroundRole() : QPalette::WindowText,
-                               opt->palette.windowText().color().lighter(110));
+        // Draw label with a stable layout (no vertical bump when selected).
+        // Handle common horizontal shapes; fall back to base for vertical.
+        const bool vertical = (tab->shape == QTabBar::RoundedEast || tab->shape == QTabBar::TriangularEast ||
+                               tab->shape == QTabBar::RoundedWest || tab->shape == QTabBar::TriangularWest);
+        if (vertical) {
+            QProxyStyle::drawControl(element, opt, p, w);
+            return;
         }
-        QProxyStyle::drawControl(element, &t, p, w);
+
+        QRect r = tab->rect.adjusted(8, 0, -8, 0); // symmetric left/right padding
+        p->save();
+        // Text color tweak for selected
+        QColor fg = opt->palette.windowText().color();
+        if (tab->state & State_Selected) fg = fg.lighter(110);
+        // Icon
+        int iconW = 0, iconH = 0;
+        if (!tab->icon.isNull()) {
+            // Avoid private helpers; derive layout size using the pixmap's DPR
+            const QPixmap pm = tab->icon.pixmap(tab->iconSize,
+                                               (tab->state & State_Enabled) ? QIcon::Normal : QIcon::Disabled,
+                                               (tab->state & State_Selected) ? QIcon::On : QIcon::Off);
+            const qreal dpr = pm.devicePixelRatioF();
+            iconW = qRound(pm.width() / dpr);
+            iconH = qRound(pm.height() / dpr);
+            const int ix = r.left();
+            const int iy = r.center().y() - iconH/2;
+            p->drawPixmap(ix, iy, pm);
+            r.setLeft(ix + iconW + 6); // spacing after icon
+        }
+        // Text (left-aligned within remaining rect, vertically centered)
+        int align = Qt::AlignLeft | Qt::AlignVCenter | Qt::TextShowMnemonic;
+        if (!proxy()->styleHint(SH_UnderlineShortcut, opt, w)) align |= Qt::TextHideMnemonic;
+        proxy()->drawItemText(p, r, align, tab->palette, tab->state & State_Enabled, tab->text,
+                              w ? w->foregroundRole() : QPalette::WindowText);
+        p->restore();
         return;
     }
 
