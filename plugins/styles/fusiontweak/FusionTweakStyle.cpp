@@ -158,12 +158,23 @@ void FusionTweakStyle::drawControl(ControlElement element, const QStyleOption *o
 
         // Centered text in the remaining rect (content minus icon width on the left).
         QRect textRect = content.adjusted(iconReserve, 0, 0, 0);
-        QColor fg = opt->palette.windowText().color();
-        if (tab->state & State_Selected) fg = fg.lighter(110);
+        // VS Code-like contrast: selected slightly brighter; inactive dimmed
+        QColor baseCol = opt->palette.window().color();
+        QColor textCol = opt->palette.windowText().color();
+        QColor fg = textCol;
+        if (tab->state & State_Selected) {
+            fg = fg.lighter(110);
+        } else if (tab->state & State_MouseOver) {
+            fg = ft_blend(textCol, baseCol, 0.35); // subtle dim on hover
+        } else {
+            fg = ft_blend(textCol, baseCol, 0.55); // darker for inactive tabs
+        }
         const QString elided = p->fontMetrics().elidedText(tab->text, Qt::ElideRight, textRect.width());
         int align = Qt::AlignCenter | Qt::TextShowMnemonic;
         if (!proxy()->styleHint(SH_UnderlineShortcut, opt, w)) align |= Qt::TextHideMnemonic;
-        proxy()->drawItemText(p, textRect, align, tab->palette, tab->state & State_Enabled, elided,
+        QPalette textPal = tab->palette;
+        textPal.setColor(w ? w->foregroundRole() : QPalette::WindowText, fg);
+        proxy()->drawItemText(p, textRect, align, textPal, tab->state & State_Enabled, elided,
                               w ? w->foregroundRole() : QPalette::WindowText);
         p->restore();
         return;
@@ -238,6 +249,51 @@ void FusionTweakStyle::drawPrimitive(PrimitiveElement pe, const QStyleOption *op
                                      QPainter *p, const QWidget *w) const
 {
     switch (pe) {
+    case PE_IndicatorTabClose: {
+        // Grey, VS Code-like close button with proper contrast levels.
+        const QRect r = opt->rect;
+        const bool enabled = opt->state & State_Enabled;
+        const bool hovered = opt->state & State_MouseOver;
+        const bool sunken  = opt->state & State_Sunken;
+        const bool selected= opt->state & State_Selected;
+        const int sz = qMax(12, qMin(r.width(), r.height()) - 4);
+        const int cx = r.center().x();
+        const int cy = r.center().y();
+        const QRect box(cx - sz/2, cy - sz/2, sz, sz);
+
+        p->save();
+        p->setRenderHint(QPainter::Antialiasing, true);
+
+        // Background overlay
+        if (hovered || sunken) {
+            QColor bg = opt->palette.window().color();
+            // stronger contrast than default
+            bg = hovered ? bg.lighter(112) : bg.lighter(125);
+            bg.setAlpha(hovered ? 190 : 220);
+            p->setBrush(bg);
+            p->setPen(Qt::NoPen);
+            p->drawRoundedRect(box, 4, 4);
+        }
+
+        // Glyph color: dimmer when not selected and not hovered
+        QColor glyph = opt->palette.windowText().color();
+        if (!selected && !hovered) {
+            glyph = ft_blend(glyph, opt->palette.window().color(), 0.60);
+        } else if (!enabled) {
+            glyph.setAlpha(120);
+        }
+        QPen pen(glyph, qMax<qreal>(1.7, sz*0.15), Qt::SolidLine, Qt::RoundCap);
+        p->setPen(pen);
+        const int pad = qMax(2, int(sz*0.28));
+        const QPoint a(box.left() + pad, box.top()  + pad);
+        const QPoint b(box.right()- pad, box.bottom()- pad);
+        const QPoint c(box.right()- pad, box.top() + pad);
+        const QPoint d(box.left() + pad, box.bottom()- pad);
+        p->drawLine(a, b);
+        p->drawLine(c, d);
+        p->restore();
+        return;
+    }
     case PE_FrameTabBarBase:
         // Remove Fusion's base line under/over tab bars
         return;
