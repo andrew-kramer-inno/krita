@@ -37,3 +37,28 @@ QLabel#KoToolboxDragHandle:hover {
   border-top: 1px solid palette(light);
   border-left: 1px solid palette(light);
 }
+
+/*
+  Selection highlight override
+  When the "System" theme is active, Krita defers to the OS palette for
+  QPalette::Highlight (often a saturated blue on macOS). If you want a
+  consistent custom highlight without leaving the System theme, set it here.
+  Adjust the two colors below to taste.
+*/
+
+/* Item views (layers list, presets grid, etc.) */
+
+QAbstractItemView::item:selected:active,
+QListView::item:selected:active,
+QTableView::item:selected:active
+{
+  background: #314f78;  
+} 
+
+/* KisResourceItemListView:active is for the whole brush presets panel */
+
+
+/* QWidget:active { accent-color: #314f78; } */
+
+
+
