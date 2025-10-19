@@ -1107,24 +1107,37 @@ void KisMainWindow::customizeTabBar()
     // Tab close button override
     // just switch this icon out for all OSs so it is easier to see
     QString closeButtonImageUrl;
-    QString closeButtonHoverColor;
+    QString hoverBgColor;
+    QString pressedBgColor;
     if (KisIconUtils::useDarkIcons()) {
+        // Dark UI: light glyph, stronger contrast overlays
         closeButtonImageUrl = QStringLiteral(":/dark_close-tab.svg");
-        closeButtonHoverColor = QStringLiteral("lightcoral");
+        hoverBgColor = QStringLiteral("rgba(255,255,255,0.22)");
+        pressedBgColor = QStringLiteral("rgba(255,255,255,0.34)");
     } else {
+        // Light UI: dark glyph, stronger contrast overlays
         closeButtonImageUrl = QStringLiteral(":/light_close-tab.svg");
-        closeButtonHoverColor = QStringLiteral("darkred");
+        hoverBgColor = QStringLiteral("rgba(75, 75, 75, 0.28)");
+        pressedBgColor = QStringLiteral("rgba(100, 100, 100, 0.28)");
     }
+
+    // VS Code–like close button: smaller, centered, rounded grey hover/press, no vertical padding
     QString tabStyleSheet = QStringLiteral(R"(
             QTabBar::close-button {
                 image: url(%1);
-                padding-top: 3px;
+                width: 22px;             /* square highlight */
+                height: 22px;
+                padding: 4px;            
+                margin: 0px;  
+                border: none;
+                border-radius: 4px;      /* rounded like VSCode */
+                background: transparent;
             }
             QTabBar::close-button:hover {
-                background-color: %2;
+                background: %2;          /* neutral grey overlay */
             }
             QTabBar::close-button:pressed {
-                background-color: red;
+                background: %3;          /* slightly stronger overlay */
             }
 
             QHeaderView::section {
@@ -1132,7 +1145,7 @@ void KisMainWindow::customizeTabBar()
             }
 
            )")
-           .arg(closeButtonImageUrl, closeButtonHoverColor);
+           .arg(closeButtonImageUrl, hoverBgColor, pressedBgColor);
 
 
     QTabBar* tabBar = d->findTabBarHACK();
