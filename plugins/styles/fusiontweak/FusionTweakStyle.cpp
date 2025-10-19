@@ -10,9 +10,12 @@
 #include <QAbstractScrollArea>
 #include <QScrollBar>
 #include <QStyleOptionSlider>
+#include <QStyleOptionSpinBox>
+#include <QStyleOptionButton>
 #include <QStyleOptionTab>
 #include <QTabBar>
 #include <QPainter>
+#include <QAbstractSpinBox>
 
 static inline QStyle *createFusionBase()
 {
@@ -239,9 +242,110 @@ int FusionTweakStyle::pixelMetric(PixelMetric metric, const QStyleOption *opt,
 void FusionTweakStyle::drawComplexControl(ComplexControl cc, const QStyleOptionComplex *opt,
                                           QPainter *p, const QWidget *w) const
 {
-    // Do not suppress Fusion's painting; its own animation keeps the overlay
-    // knob visible while scrolling and fades it out afterward. We only change
-    // behavior via style hints and overlap metrics.
+    if (cc == CC_SpinBox) {
+        if (const QStyleOptionSpinBox *sb = qstyleoption_cast<const QStyleOptionSpinBox *>(opt)) {
+            const bool enabled = sb->state & State_Enabled;
+            const bool hovered = sb->state & State_MouseOver;
+            const bool sunken  = sb->state & State_Sunken;
+            const bool hasFocus = sb->state & State_HasFocus;
+
+            QStyleOptionSpinBox copy = *sb;
+            copy.rect = sb->rect; // ensure we use the same geometry
+
+            QRect r = sb->rect.adjusted(0, 1, -1, 0);
+            QRect upRect   = subControlRect(CC_SpinBox, &copy, SC_SpinBoxUp,   w);
+            QRect downRect = subControlRect(CC_SpinBox, &copy, SC_SpinBoxDown, w);
+
+            // Flat fills
+            QColor fieldFill  = sb->palette.base().color();
+            QColor buttonFill = sb->palette.button().color();
+            QColor outline    = sb->palette.window().color().darker(160);
+            if (!enabled)
+                outline = outline.lighter(115);
+
+            const bool overUp   = hovered && (sb->activeSubControls == SC_SpinBoxUp);
+            const bool overDown = hovered && (sb->activeSubControls == SC_SpinBoxDown);
+
+            QColor upFill = buttonFill;
+            QColor downFill = buttonFill;
+            if (overUp)   upFill   = upFill.lighter(108);
+            if (overDown) downFill = downFill.lighter(108);
+            if (sunken) {
+                if (overUp)   upFill   = upFill.darker(112);
+                if (overDown) downFill = downFill.darker(112);
+            }
+
+            p->save();
+            p->setRenderHint(QPainter::Antialiasing, true);
+            p->translate(0.5, 0.5);
+
+            // Outer frame and base area
+            p->setPen(Qt::NoPen);
+            p->setBrush(fieldFill);
+            p->drawRoundedRect(r.adjusted(0, 0, -1, -1), 2, 2);
+
+            // Stepper column separator
+            if (sb->buttonSymbols != QAbstractSpinBox::NoButtons) {
+                p->setPen(outline);
+                if (sb->direction == Qt::RightToLeft)
+                    p->drawLine(QPoint(upRect.right(), upRect.top()), QPoint(upRect.right(), downRect.bottom()+1));
+                else
+                    p->drawLine(QPoint(upRect.left(), upRect.top()), QPoint(upRect.left(), downRect.bottom()+1));
+            }
+
+            // Up/Down flat fills
+            if (sb->buttonSymbols != QAbstractSpinBox::NoButtons) {
+                p->setPen(Qt::NoPen);
+                if (enabled)
+                    p->fillRect(upRect.adjusted(0, 0, 0, 0), upFill);
+                if (enabled)
+                    p->fillRect(downRect.adjusted(0, 0, 0, 0), downFill);
+            }
+
+            // Border (focus could be tinted softly)
+            p->setBrush(Qt::NoBrush);
+            if (hasFocus) {
+                QColor focus = sb->palette.highlight().color();
+                focus.setAlpha(180);
+                p->setPen(focus);
+            } else {
+                p->setPen(outline);
+            }
+            p->drawRoundedRect(r.adjusted(0, 0, -1, -1), 2, 2);
+
+            p->restore();
+
+            // Draw arrows/marks
+            if (sb->buttonSymbols == QAbstractSpinBox::UpDownArrows) {
+                QStyleOption arrow = *opt;
+                arrow.rect = upRect;
+                QProxyStyle::drawPrimitive(PE_IndicatorArrowUp, &arrow, p, w);
+                arrow.rect = downRect;
+                QProxyStyle::drawPrimitive(PE_IndicatorArrowDown, &arrow, p, w);
+            } else if (sb->buttonSymbols == QAbstractSpinBox::PlusMinus) {
+                QColor arrow = sb->palette.buttonText().color();
+                arrow.setAlpha(180);
+                QColor disabled = ft_blend(arrow, sb->palette.button().color(), 0.55);
+                p->save();
+                p->setRenderHint(QPainter::Antialiasing, false);
+                // plus in upRect
+                QPen penUp((sb->stepEnabled & QAbstractSpinBox::StepUpEnabled) ? arrow : disabled, 1);
+                p->setPen(penUp);
+                const QPoint uC = upRect.center();
+                p->drawLine(QPoint(uC.x() - 3, uC.y()), QPoint(uC.x() + 3, uC.y()));
+                p->drawLine(QPoint(uC.x(), uC.y() - 3), QPoint(uC.x(), uC.y() + 3));
+                // minus in downRect
+                QPen penDn((sb->stepEnabled & QAbstractSpinBox::StepDownEnabled) ? arrow : disabled, 1);
+                p->setPen(penDn);
+                const QPoint dC = downRect.center();
+                p->drawLine(QPoint(dC.x() - 3, dC.y()), QPoint(dC.x() + 3, dC.y()));
+                p->restore();
+            }
+            return;
+        }
+    }
+
+    // Do not suppress Fusion's painting elsewhere.
     QProxyStyle::drawComplexControl(cc, opt, p, w);
 }
 
@@ -250,49 +354,46 @@ void FusionTweakStyle::drawPrimitive(PrimitiveElement pe, const QStyleOption *op
 {
     switch (pe) {
     case PE_PanelButtonCommand: {
-        // Make QComboBox buttons flat (no gradient), while leaving other
-        // button-like controls to the base Fusion style.
-        if (w && w->inherits("QComboBox")) {
-            const bool isDown   = opt->state & (State_Sunken | State_On);
-            const bool hovered  = opt->state & State_MouseOver;
-            const bool enabled  = opt->state & State_Enabled;
+        // Flat design for all command-like buttons (QPushButton, the button
+        // area of editable QComboBox, etc.). We mimic Fusion geometry but
+        // replace its gradient with a solid fill plus a 1px outline.
+        const bool isDown   = opt->state & (State_Sunken | State_On);
+        const bool hovered  = opt->state & State_MouseOver;
+        const bool enabled  = opt->state & State_Enabled;
 
-            QRect r = opt->rect.adjusted(0, 1, -1, 0);
-            const qreal radius = 2.0;
-
-            // Base fill color: use Button role for closed combo background.
-            QColor fill = opt->palette.button().color();
-            if (hovered && enabled) {
-                // Very subtle hover lift without introducing a gradient.
-                fill = fill.lighter(108);
-            }
-            if (isDown) {
-                // Pressed state slightly darker, still flat.
-                fill = fill.darker(112);
-            }
-
-            // Outline similar to Fusion's outline() but approximated from palette.
-            QColor outline = opt->palette.window().color().darker(160);
-            if (!enabled)
-                outline = outline.lighter(115);
-
-            p->save();
-            p->setRenderHint(QPainter::Antialiasing, true);
-            // Align to device pixels like Fusion does to keep crisp borders.
-            p->translate(0.5, -0.5);
-
-            p->setPen(Qt::NoPen);
-            p->setBrush(fill);
-            p->drawRoundedRect(r, radius, radius);
-
-            // Single-pixel outline; skip Fusion's inner contrast line for a flat look.
-            p->setBrush(Qt::NoBrush);
-            p->setPen(outline);
-            p->drawRoundedRect(r, radius, radius);
-            p->restore();
+        bool isFlatFeature = false;
+        if (const QStyleOptionButton *btn = qstyleoption_cast<const QStyleOptionButton*>(opt)) {
+            isFlatFeature = btn->features & QStyleOptionButton::Flat;
+        }
+        // Respect "flat" buttons: draw background only when interacted with.
+        if (isFlatFeature && !isDown && !hovered) {
+            // Still draw nothing (let text/icon render elsewhere).
             return;
         }
-        break; // Not a combobox: fall through to base behavior below.
+
+        QRect r = opt->rect.adjusted(0, 1, -1, 0);
+        const qreal radius = 2.0;
+
+        QColor fill = opt->palette.button().color();
+        if (hovered && enabled)
+            fill = fill.lighter(108);
+        if (isDown)
+            fill = fill.darker(112);
+
+        QColor outline = opt->palette.window().color().darker(160);
+        if (!enabled) outline = outline.lighter(115);
+
+        p->save();
+        p->setRenderHint(QPainter::Antialiasing, true);
+        p->translate(0.5, -0.5);
+        p->setPen(Qt::NoPen);
+        p->setBrush(fill);
+        p->drawRoundedRect(r, radius, radius);
+        p->setBrush(Qt::NoBrush);
+        p->setPen(outline);
+        p->drawRoundedRect(r, radius, radius);
+        p->restore();
+        return;
     }
     // case PE_IndicatorTabClose: {
     //     // Grey, VS Code-like close button with proper contrast levels.
