@@ -14,6 +14,9 @@ class FusionTweakStyle : public QProxyStyle
 public:
     explicit FusionTweakStyle();
 
+    void drawControl(ControlElement element, const QStyleOption *opt,
+                     QPainter *p, const QWidget *w = nullptr) const override;
+
     int styleHint(StyleHint hint, const QStyleOption *opt = nullptr,
                   const QWidget *w = nullptr, QStyleHintReturn *ret = nullptr) const override;
 
@@ -28,4 +31,3 @@ private:
 };
 
 #endif // FUSIONTWEAKSTYLE_H
-

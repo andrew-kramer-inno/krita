@@ -10,6 +10,8 @@
 #include <QAbstractScrollArea>
 #include <QScrollBar>
 #include <QStyleOptionSlider>
+#include <QStyleOptionTab>
+#include <QTabBar>
 #include <QPainter>
 
 static inline QStyle *createFusionBase()
@@ -25,6 +27,106 @@ FusionTweakStyle::FusionTweakStyle()
 {
 }
 
+// Helper: blend two colors by factor [0..1]
+static inline QColor ft_blend(const QColor &a, const QColor &b, qreal t)
+{
+    const qreal it = 1.0 - t;
+    return QColor::fromRgbF(a.redF()*it + b.redF()*t,
+                            a.greenF()*it + b.greenF()*t,
+                            a.blueF()*it + b.blueF()*t,
+                            a.alphaF()*it + b.alphaF()*t);
+}
+
+void FusionTweakStyle::drawControl(ControlElement element, const QStyleOption *opt,
+                                   QPainter *p, const QWidget *w) const
+{
+    if (element == CE_TabBarTabShape) {
+        const QStyleOptionTab *tab = qstyleoption_cast<const QStyleOptionTab *>(opt);
+        if (!tab) {
+            QProxyStyle::drawControl(element, opt, p, w);
+            return;
+        }
+
+        const bool selected = tab->state & State_Selected;
+        const bool hovered  = tab->state & State_MouseOver;
+        const bool enabled  = tab->state & State_Enabled;
+
+        QRect r = tab->rect;
+        p->save();
+        p->setRenderHint(QPainter::Antialiasing, false);
+
+        // Colors
+        const QColor base   = opt->palette.window().color();
+        const QColor text   = opt->palette.windowText().color();
+        const QColor accent = opt->palette.highlight().color(); // theme accent
+
+        const QColor hoverTint    = ft_blend(base, accent, 0.10);
+        const QColor selectedTint = ft_blend(base, accent, 0.18);
+
+        // Background tint
+        if (selected || hovered) {
+            QColor bg = selected ? selectedTint : hoverTint;
+            if (!enabled) bg.setAlphaF(bg.alphaF()*0.6);
+            p->fillRect(r.adjusted(0, 1, -1, -1), bg);
+        }
+
+        // Accent line for selected
+        if (selected) {
+            const int t = 2; // thickness
+            QRect lineRect = r;
+            switch (tab->shape) {
+            case QTabBar::RoundedNorth:
+            case QTabBar::TriangularNorth:
+                lineRect.setHeight(t);
+                break;
+            case QTabBar::RoundedSouth:
+            case QTabBar::TriangularSouth:
+                lineRect.setTop(lineRect.bottom() - (t - 1));
+                break;
+            case QTabBar::RoundedWest:
+            case QTabBar::TriangularWest:
+                lineRect.setWidth(t);
+                break;
+            case QTabBar::RoundedEast:
+            case QTabBar::TriangularEast:
+                lineRect.setLeft(lineRect.right() - (t - 1));
+                break;
+            default:
+                lineRect.setHeight(t);
+                break;
+            }
+            p->fillRect(lineRect, accent);
+        }
+
+        // Separator between tabs for inactive look
+        const QColor sep = ft_blend(base.darker(180), text, 0.15);
+        p->setPen(sep);
+        if (!(tab->position == QStyleOptionTab::End || tab->position == QStyleOptionTab::OnlyOneTab))
+            p->drawLine(r.topRight() + QPoint(-1, 1), r.bottomRight() + QPoint(-1, -1));
+
+        // Let the base style draw the label (text, icon, close)
+        QProxyStyle::drawControl(CE_TabBarTabLabel, opt, p, w);
+        p->restore();
+        return;
+    }
+
+    if (element == CE_TabBarTabLabel) {
+        const QStyleOptionTab *tab = qstyleoption_cast<const QStyleOptionTab *>(opt);
+        if (!tab) {
+            QProxyStyle::drawControl(element, opt, p, w);
+            return;
+        }
+        QStyleOptionTab t = *tab;
+        if (tab->state & State_Selected) {
+            t.palette.setColor(w ? w->foregroundRole() : QPalette::WindowText,
+                               opt->palette.windowText().color().lighter(110));
+        }
+        QProxyStyle::drawControl(element, &t, p, w);
+        return;
+    }
+
+    QProxyStyle::drawControl(element, opt, p, w);
+}
 bool FusionTweakStyle::isScrollbarInScrollArea(const QWidget *w)
 {
     // Limit transient/overlay behavior to scrollbars that belong to a scroll area.
